@@ -90,21 +90,22 @@ resource "aws_lambda_function" "this" {
 
   tags = var.tags
 
-  # dynamic for_each must be a plain iterable of scalars here - Terraform's
-  # dynamic-block for_each rejects a list whose element is itself a map/object
-  # ("Cannot use a list of map of string value in for_each"), so this iterates
-  # over a one-element list of a sentinel string and reads the real map/object
-  # straight from the variable inside `content`, instead of wrapping it as
-  # the for_each value.
+  # dynamic for_each needs an actual set, not a raw HCL tuple literal -
+  # `cond ? [x] : []` evaluates to a tuple, which this Terraform version
+  # rejects for a dynamic block's for_each ("Cannot use a list of ... value
+  # in for_each. An iterable collection is required."); wrapping in toset()
+  # produces a real set, the documented/idiomatic fix. The real map/object is
+  # read straight from the variable inside `content`, not from the sentinel
+  # for_each value.
   dynamic "environment" {
-    for_each = length(var.environment_variables) > 0 ? ["enabled"] : []
+    for_each = toset(length(var.environment_variables) > 0 ? ["enabled"] : [])
     content {
       variables = var.environment_variables
     }
   }
 
   dynamic "vpc_config" {
-    for_each = var.vpc_config != null ? ["enabled"] : []
+    for_each = toset(var.vpc_config != null ? ["enabled"] : [])
     content {
       subnet_ids         = var.vpc_config.subnet_ids
       security_group_ids = var.vpc_config.security_group_ids
@@ -139,7 +140,7 @@ resource "aws_lambda_function_url" "this" {
   authorization_type = var.function_url_auth_type
 
   dynamic "cors" {
-    for_each = var.function_url_cors != null ? ["enabled"] : []
+    for_each = toset(var.function_url_cors != null ? ["enabled"] : [])
     content {
       allow_credentials = var.function_url_cors.allow_credentials
       allow_headers     = var.function_url_cors.allow_headers
