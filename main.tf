@@ -90,18 +90,24 @@ resource "aws_lambda_function" "this" {
 
   tags = var.tags
 
+  # dynamic for_each must be a plain iterable of scalars here - Terraform's
+  # dynamic-block for_each rejects a list whose element is itself a map/object
+  # ("Cannot use a list of map of string value in for_each"), so this iterates
+  # over a one-element list of a sentinel string and reads the real map/object
+  # straight from the variable inside `content`, instead of wrapping it as
+  # the for_each value.
   dynamic "environment" {
-    for_each = length(var.environment_variables) > 0 ? [var.environment_variables] : []
+    for_each = length(var.environment_variables) > 0 ? ["enabled"] : []
     content {
-      variables = environment.value
+      variables = var.environment_variables
     }
   }
 
   dynamic "vpc_config" {
-    for_each = var.vpc_config != null ? [var.vpc_config] : []
+    for_each = var.vpc_config != null ? ["enabled"] : []
     content {
-      subnet_ids         = vpc_config.value.subnet_ids
-      security_group_ids = vpc_config.value.security_group_ids
+      subnet_ids         = var.vpc_config.subnet_ids
+      security_group_ids = var.vpc_config.security_group_ids
     }
   }
 
@@ -133,14 +139,14 @@ resource "aws_lambda_function_url" "this" {
   authorization_type = var.function_url_auth_type
 
   dynamic "cors" {
-    for_each = var.function_url_cors != null ? [var.function_url_cors] : []
+    for_each = var.function_url_cors != null ? ["enabled"] : []
     content {
-      allow_credentials = cors.value.allow_credentials
-      allow_headers     = cors.value.allow_headers
-      allow_methods     = cors.value.allow_methods
-      allow_origins     = cors.value.allow_origins
-      expose_headers    = cors.value.expose_headers
-      max_age           = cors.value.max_age
+      allow_credentials = var.function_url_cors.allow_credentials
+      allow_headers     = var.function_url_cors.allow_headers
+      allow_methods     = var.function_url_cors.allow_methods
+      allow_origins     = var.function_url_cors.allow_origins
+      expose_headers    = var.function_url_cors.expose_headers
+      max_age           = var.function_url_cors.max_age
     }
   }
 }
